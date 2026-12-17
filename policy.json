@@ -1,0 +1,7 @@
+{
+  "version": "lab-v1",
+  "currency": "BRL",
+  "max_amount_minor": 500000,
+  "approval_over_minor": 300000,
+  "allowed_beneficiaries": ["fornecedor-alfa", "fornecedor-beta"]
+}
