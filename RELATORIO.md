@@ -330,7 +330,7 @@ Não foi criada uma stack em conta AWS nesta sessão, pois não há conexão aut
 A decisão foi aprofundar o item **B — Modelo de linguagem**, porque a falha de autoridade era o risco mais importante: a proposta não pode autorizar a si própria. O limite foi corrigido no parser e no PDP, com aprovação humana assinada e vinculada à ação. Também foram ampliados os itens A, C e D:
 
 - **A — Concorrência:** lock local e opção de reivindicação condicional distribuída com DynamoDB.
-- **B — Fronteira de aprovação:** campos de autoridade recebidos na proposta são ignorados; a autorização exige evidência humana assinada e validada separadamente.
+- **B — Fronteira de autoridade do modelo:** saídas do modelo e documentos de entrada são dados não confiáveis. Prompt injection pode induzir propostas manipuladas, mas não deve conceder autoridade. Campos como `approved_by` são ignorados; a autorização exige evidência humana assinada e validada separadamente. O laboratório não executa um LLM real nem avalia prompt injection ponta a ponta; os testes verificam a separação entre proposta e aprovação.
 - **C — Timeout:** estado UNKNOWN, bloqueio de retry cego e chave de idempotência encaminhada ao provedor; exactly-once depende do contrato externo.
 - **D — Observer:** CloudFormation e adapters SNS/SQS/S3 adicionados; implantação AWS ainda pendente.
 
