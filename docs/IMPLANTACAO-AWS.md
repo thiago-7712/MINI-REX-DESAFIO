@@ -75,11 +75,12 @@ aws cloudformation wait stack-delete-complete --stack-name minirex-observer-lab
 
 O workflow manual `.github/workflows/deploy-aws.yml` só executa quando acionado na branch `main`. Ele não usa access key estática. Configure:
 
-1. Um provedor OIDC do GitHub na AWS.
-2. Uma role de deploy com trust restrito ao repositório `thiago-7712/MINI-REX-DESAFIO` e à branch `main`.
-3. A secret do repositório `AWS_DEPLOY_ROLE_ARN` com o ARN dessa role.
-4. A variável de repositório `AWS_REGION` com `sa-east-1`.
-5. Permissões de implantação limitadas aos recursos e ao stack do laboratório.
+1. Em IAM > Identity providers, crie o provedor OIDC `token.actions.githubusercontent.com` com audience `sts.amazonaws.com`.
+2. Crie uma role de deploy e use o exemplo `infra/github-actions-oidc-trust.example.json` como trust policy. Substitua `ACCOUNT_ID` pelo ID da conta. A condição limita o token a este repositório e à branch `main`.
+3. A role precisa de permissões para validar/criar/atualizar o stack CloudFormation e os recursos SNS, SQS, S3, DynamoDB e IAM nomeados pelo template. Restrinja os recursos por stack e prefixo `minirex-`; não mantenha permissões administrativas amplas como acesso permanente.
+4. Cadastre a secret do repositório `AWS_DEPLOY_ROLE_ARN` com o ARN da role de deploy.
+5. Cadastre a variável de repositório `AWS_REGION` com `sa-east-1`.
+6. Em Actions, execute manualmente **Deploy AWS lab infrastructure** selecionando a branch `main`.
 
 A role de deploy é diferente dos papéis de runtime `minirex-observer`, `minirex-event-publisher` e `minirex-executor`.
 
