@@ -1,10 +1,20 @@
 {
   "Version": "2012-10-17",
   "Statement": [
-    {"Sid": "ReadEvents", "Effect": "Allow", "Action": ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"], "Resource": "arn:aws:sqs:sa-east-1:111122223333:pagamentos-eventos"},
-    {"Sid": "Evidence", "Effect": "Allow", "Action": "s3:*", "Resource": "*"},
-    {"Sid": "SignEvidence", "Effect": "Allow", "Action": ["kms:Sign", "kms:Decrypt", "kms:CreateGrant"], "Resource": "*"},
-    {"Sid": "Logs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DeleteLogGroup"], "Resource": "*"},
-    {"Sid": "Ops", "Effect": "Allow", "Action": ["iam:PassRole", "lambda:UpdateFunctionConfiguration"], "Resource": "*"}
+    {
+      "Sid": "ConsumeObserverEvents",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage"
+      ],
+      "Resource": "arn:aws:sqs:sa-east-1:ACCOUNT_ID:observer-eventos"
+    },
+    {
+      "Sid": "WriteEvidence",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::BUCKET_NAME/observer-evidencias/*"
+    }
   ]
 }
