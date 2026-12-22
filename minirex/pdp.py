@@ -59,6 +59,7 @@ def evaluate(
             approval,
             p,
             approval_public_key,
+            policy_version=version,
             now=now,
         ):
             return "ESCALATE"
