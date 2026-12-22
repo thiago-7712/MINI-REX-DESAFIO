@@ -34,6 +34,7 @@ O modelo de linguagem pode propor uma ação, mas não recebe autoridade para au
     │   └── IMPLANTACAO-AWS.md
     ├── infra/
     │   ├── observer-role-policy.json
+    │   ├── github-actions-oidc-trust.example.json
     │   └── aws-observer.yaml
     ├── minirex/
     │   ├── approval.py
