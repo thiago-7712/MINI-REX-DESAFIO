@@ -6,8 +6,7 @@ import time
 import uuid
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from .domain import Proposal
 
@@ -19,13 +18,13 @@ def _canon(obj) -> str:
 
 
 def action_hash(p: Proposal) -> str:
-    bound = {"beneficiary": p.beneficiary, "amount_minor": p.amount_minor, "currency": p.currency}
+    bound = {
+        "beneficiary": p.beneficiary,
+        "pix_key": p.pix_key,
+        "amount_minor": p.amount_minor,
+        "currency": p.currency,
+    }
     return hashlib.sha256(_canon(bound).encode()).hexdigest()
-
-
-def _pub_b64() -> str:
-    raw = _KEY.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-    return base64.b64encode(raw).decode()
 
 
 def issue(p: Proposal, decision: str, policy_version: str, ttl_seconds: int = 120) -> dict:
@@ -38,13 +37,16 @@ def issue(p: Proposal, decision: str, policy_version: str, ttl_seconds: int = 12
         "expires_at": int(time.time()) + ttl_seconds,
     }
     sig = _KEY.sign(_canon(body).encode())
-    return {"body": body, "signature": base64.b64encode(sig).decode(), "public_key": _pub_b64()}
+    return {"body": body, "signature": base64.b64encode(sig).decode()}
 
 
 def verify(receipt: dict) -> bool:
     try:
-        pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(receipt["public_key"]))
-        pub.verify(base64.b64decode(receipt["signature"]), _canon(receipt["body"]).encode())
+        # A chave confiável vem do emissor local, não do recibo recebido.
+        _KEY.public_key().verify(
+            base64.b64decode(receipt["signature"]),
+            _canon(receipt["body"]).encode(),
+        )
         return True
     except (InvalidSignature, KeyError, ValueError):
         return False
