@@ -137,7 +137,7 @@ Os testes estão organizados em quatro arquivos:
 Último resultado registrado em 22/12/2026:
 
     ............................... [100%]
-    31 passed in 0.61s
+    31 passed in 0.51s
 
 Ambiente utilizado: Python 3.14.10 e pytest 9.1.1.
 

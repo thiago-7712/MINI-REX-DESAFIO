@@ -240,7 +240,7 @@ Comando executado:
 Saída registrada em 22/12/2026:
 
     ............................... [100%]
-    31 passed in 0.61s
+    31 passed in 0.51s
 
 Também foram executados os quatro testes direcionados ao webhook:
 
