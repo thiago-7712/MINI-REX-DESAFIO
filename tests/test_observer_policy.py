@@ -25,6 +25,8 @@ def test_policy_usa_somente_permissoes_minimas():
     expected_actions = {
         "sqs:ReceiveMessage",
         "sqs:DeleteMessage",
+        "sqs:ChangeMessageVisibility",
+        "sqs:GetQueueAttributes",
         "s3:PutObject",
     }
 
@@ -53,6 +55,8 @@ def test_sqs_esta_restrito_a_fila_do_observer():
     assert get_actions(statement) == {
         "sqs:ReceiveMessage",
         "sqs:DeleteMessage",
+        "sqs:ChangeMessageVisibility",
+        "sqs:GetQueueAttributes",
     }
 
     resource_parts = statement["Resource"].split(":")
@@ -60,7 +64,7 @@ def test_sqs_esta_restrito_a_fila_do_observer():
     assert resource_parts[:3] == ["arn", "aws", "sqs"]
     assert resource_parts[3] == "sa-east-1"
     assert resource_parts[4] not in ("", "*")
-    assert resource_parts[5] == "observer-eventos"
+    assert resource_parts[5] == "minirex-observer"
 
 
 def test_s3_permite_gravacao_apenas_no_prefixo_de_evidencias():
