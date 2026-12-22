@@ -38,5 +38,10 @@ jobs:
       - name: Validar sintaxe
         run: python -m compileall -q minirex tests
 
+      - name: Validar template CloudFormation
+        run: |
+          python -m pip install cfn-lint
+          cfn-lint infra/aws-observer.yaml
+
       - name: Executar testes
         run: python -m pytest -q
