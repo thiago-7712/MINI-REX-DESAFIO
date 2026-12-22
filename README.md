@@ -15,6 +15,15 @@ O modelo de linguagem pode propor uma ação, mas não recebe autoridade para au
 7. **Webhook:** recebe e concilia o resultado informado pelo provedor.
 8. **Observer:** recebe uma cópia independente de eventos e grava evidências sem consumir a fila principal.
 
+## Riscos associados ao modelo de linguagem
+
+- **Prompt injection:** instruções maliciosas em documentos, mensagens ou outros conteúdos de entrada podem tentar alterar o comportamento do modelo e induzir propostas indevidas.
+- **Saída não confiável:** a resposta do modelo pode conter dados incorretos, campos inesperados ou conteúdo manipulado. O parser trata essa saída como entrada não confiável.
+- **Escalada de autoridade:** um modelo não deve aprovar operações, escolher a própria política nem fornecer evidência de aprovação. Campos como `approved_by` não concedem autoridade.
+- **Mitigação arquitetural:** a autorização é feita pelo PDP com regras determinísticas. Operações acima da alçada exigem aprovação humana assinada, validada por chave pública confiável e vinculada à ação e à versão da política.
+
+Esses controles reduzem o impacto de uma proposta manipulada, mas não impedem que o modelo produza conteúdo incorreto ou sofra influência de prompt injection. O laboratório não executa um LLM real nem realiza avaliação ponta a ponta de prompt injection; os testes verificam a fronteira de autoridade e a rejeição de campos de aprovação não confiáveis.
+
 ## Fronteiras de confiança
 
 - Entrada do modelo, documentos e proposta são dados não confiáveis.
