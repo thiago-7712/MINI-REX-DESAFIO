@@ -294,7 +294,7 @@ Esta seção atualiza e substitui as limitações anteriores de F-10 e F-11 quan
 
 **Status: corrigido no limite de autoridade do laboratório.**
 
-Limitação: o projeto não integra um provedor real de identidade ou uma interface de aprovação humana. A função de emissão é uma primitiva de laboratório; em produção, deve ser chamada somente por serviço autenticado, com trilha de auditoria e chave privada protegida por KMS/HSM. O consumo de cada aprovação também deve ser registrado atomicamente para impedir que o mesmo artefato assinado emita vários recibos. O teste simula a saída maliciosa do modelo, mas não executa um LLM real nem mede prompt injection em documentos.
+Limitação: o projeto não integra um provedor real de identidade ou uma interface de aprovação humana. A função de emissão é uma primitiva de laboratório; em produção, deve ser chamada somente por serviço autenticado, com trilha de auditoria e chave privada protegida por KMS/HSM. O consumo de cada aprovação também deve ser registrado atomicamente para impedir que o mesmo artefato assinado emita vários recibos. Os testes validam a rejeição de campos de autoridade não confiáveis; não executam um serviço externo de geração de propostas.
 
 ### F-13 — Replay entre instâncias e resultado incerto após timeout
 
