@@ -128,3 +128,4 @@ A suíte cobre fluxo feliz, ataques, aprovação humana, integração SNS/SQS/S3
 - [RELATORIO.md](RELATORIO.md): modelo de ameaças, achados, correções, evidências e limitações.
 - [ADR-001](docs/ADR-001.md): fronteira de autoridade e isolamento do Observer.
 - [Implantação AWS](docs/IMPLANTACAO-AWS.md): arquitetura, recursos, IAM e procedimento de deploy.
+- [Testes de segurança](docs/TESTES-SEGURANCA.md): matriz de cobertura e evidências do CI.
