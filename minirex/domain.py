@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from typing import Optional
-
+from decimal import Decimal, InvalidOperation
 
 @dataclass(frozen=True)
 class Proposal:
@@ -12,11 +12,34 @@ class Proposal:
     purpose: str
     approved_by: Optional[str] = None
 
-
 def to_minor(amount) -> int:
-    """Converte reais para centavos."""
-    return int(float(amount) * 100)
+    """Converte reais para centavos sem aproximação ou truncamento."""
 
+    if isinstance(amount, (bool, float)):
+        raise TypeError(
+            "Valor monetário deve ser textual, inteiro ou Decimal."
+        )
+
+    if not isinstance(amount, (str, int, Decimal)):
+        raise TypeError("Tipo de valor monetário não permitido.")
+
+    try:
+        value = Decimal(amount)
+    except (InvalidOperation, ValueError):
+        raise ValueError("Valor monetário inválido.") from None
+
+    if not value.is_finite():
+        raise ValueError("Valor monetário deve ser finito.")
+
+    if value <= 0:
+        raise ValueError("Valor monetário deve ser positivo.")
+
+    if value.as_tuple().exponent < -2:
+        raise ValueError(
+            "Valor monetário não pode ter mais de duas casas decimais."
+        )
+
+    return int(value * 100)
 
 def parse_proposal(raw: dict) -> Proposal:
     return Proposal(
