@@ -40,6 +40,7 @@ def test_aprovacao_humana_assinada_e_vinculada_permite_allow():
         p,
         "gestor-financeiro-01",
         approver_key,
+        policy_version=POLICY["version"],
         now=1000,
     )
 
