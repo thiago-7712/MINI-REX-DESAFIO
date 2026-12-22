@@ -224,9 +224,7 @@ O teste `tests/test_observer_isolation.py` consome e modifica a cópia do Observ
 
 **Status:** simulação local implementada e validada. Ela demonstra isolamento lógico entre as cópias, mas não comprova entrega, durabilidade ou processamento em SQS. A integração real de fan-out e a validação das permissões efetivas continuam pendentes na AWS.
 
-## 5. Evidências dos testes — registro da etapa inicial
-
-> **Nota de histórico:** os 31 testes e a execução abaixo registram uma etapa anterior do desenvolvimento, antes da ampliação documentada na seção 9. Eles não representam a contagem final da suíte. Para o estado mais recente, consulte a seção 9 e o workflow do GitHub Actions.
+## 5. Evidências dos testes — etapa inicial
 
 Arquivos de teste:
 
