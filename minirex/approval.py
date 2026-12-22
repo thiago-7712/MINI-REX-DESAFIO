@@ -30,6 +30,7 @@ def issue_human_approval(
     proposal: Proposal,
     approver_id: str,
     private_key: Ed25519PrivateKey,
+    policy_version: str,
     ttl_seconds: int = 300,
     now: int | None = None,
 ) -> dict:
@@ -38,6 +39,8 @@ def issue_human_approval(
         raise TypeError("A chave privada do aprovador não é válida.")
     if not isinstance(approver_id, str) or not approver_id.strip():
         raise ValueError("Identificador do aprovador é obrigatório.")
+    if not isinstance(policy_version, str) or not policy_version.strip():
+        raise ValueError("Versão da política é obrigatória.")
     if type(ttl_seconds) is not int or ttl_seconds <= 0:
         raise ValueError("Validade da aprovação deve ser positiva.")
 
@@ -45,6 +48,7 @@ def issue_human_approval(
     body = {
         "proposal_id": proposal.proposal_id,
         "action_hash": action_hash(proposal),
+        "policy_version": policy_version,
         "approver_id": approver_id,
         "issued_at": issued_at,
         "expires_at": issued_at + ttl_seconds,
@@ -60,6 +64,7 @@ def verify_human_approval(
     approval: dict | None,
     proposal: Proposal,
     trusted_public_key: Ed25519PublicKey | None,
+    policy_version: str,
     now: int | None = None,
 ) -> bool:
     """Valida assinatura confiável, validade e vínculo com a ação exata."""
@@ -81,6 +86,8 @@ def verify_human_approval(
         if body["proposal_id"] != proposal.proposal_id:
             return False
         if body["action_hash"] != action_hash(proposal):
+            return False
+        if body["policy_version"] != policy_version:
             return False
         if not isinstance(body["approver_id"], str) or not body["approver_id"].strip():
             return False
