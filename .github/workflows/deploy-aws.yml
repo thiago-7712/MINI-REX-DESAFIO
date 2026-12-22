@@ -1,0 +1,34 @@
+name: Deploy AWS lab infrastructure
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'sa-east-1' }}
+
+      - name: Validate CloudFormation template
+        run: aws cloudformation validate-template --template-body file://infra/aws-observer.yaml
+
+      - name: Deploy isolated Observer infrastructure
+        run: |
+          aws cloudformation deploy \
+            --template-file infra/aws-observer.yaml \
+            --stack-name minirex-observer-lab \
+            --parameter-overrides ProjectPrefix=minirex \
+            --capabilities CAPABILITY_NAMED_IAM

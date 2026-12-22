@@ -1,4 +1,4 @@
-"""PEP: só executa com recibo válido, de uso único e vinculado à ação."""
+"""PEP: executa somente recibo válido, vigente e vinculado à ação."""
 import threading
 import time
 
@@ -7,8 +7,9 @@ from .receipt import action_hash, verify
 
 
 class Pep:
-    def __init__(self, ledger):
+    def __init__(self, ledger, idempotency_store=None):
         self.ledger = ledger
+        self.idempotency_store = idempotency_store
         self.used = set()
         self._lock = threading.Lock()
 
@@ -17,29 +18,54 @@ class Pep:
             return "REJECTED_SIGNATURE"
 
         body = receipt["body"]
-
         if body["decision"] != "ALLOW":
             return "REJECTED_DECISION"
 
         now = now if now is not None else time.time()
-
         if now > body["expires_at"]:
             return "REJECTED_EXPIRED"
-
         if body["action_hash"] != action_hash(proposal):
             return "REJECTED_ACTION_MISMATCH"
 
-        rid = body["receipt_id"]
+        receipt_id = body["receipt_id"]
 
-        # A verificação, execução e marcação precisam ser atômicas
-        # em relação às threads que compartilham esta instância do PEP.
-        with self._lock:
-            if rid in self.used:
+        # Caminho distribuído: a reivindicação condicional no DynamoDB
+        # coordena processos e instâncias que compartilham a mesma tabela.
+        if self.idempotency_store is not None:
+            claimed = self.idempotency_store.claim(
+                receipt_id,
+                body["action_hash"],
+            )
+            if not claimed:
                 return "REJECTED_REPLAY"
+            try:
+                # receipt_id é a chave de idempotência enviada ao provedor.
+                # O provedor real precisa suportar esse contrato.
+                self.ledger.send_pix(
+                    proposal.pix_key,
+                    proposal.amount_minor,
+                    idempotency_key=receipt_id,
+                )
+            except Exception:
+                # Timeout deixa o resultado incerto. Nunca repetir às cegas:
+                # consultar o provedor e conciliar antes de qualquer retry.
+                try:
+                    self.idempotency_store.mark_unknown(receipt_id)
+                except Exception:
+                    # IN_PROGRESS também bloqueia nova reivindicação.
+                    pass
+                raise
+            self.idempotency_store.mark_completed(receipt_id)
+            return "EXECUTED"
 
-            # Consumir antes do efeito externo evita repetir a operação
-            # caso o provedor aplique o efeito e depois ocorra timeout.
-            self.used.add(rid)
-            self.ledger.send_pix(proposal.pix_key, proposal.amount_minor)
-
+        # Fallback didático: proteção apenas entre threads desta instância.
+        with self._lock:
+            if receipt_id in self.used:
+                return "REJECTED_REPLAY"
+            self.used.add(receipt_id)
+            self.ledger.send_pix(
+                proposal.pix_key,
+                proposal.amount_minor,
+                idempotency_key=receipt_id,
+            )
         return "EXECUTED"

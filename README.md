@@ -1,164 +1,131 @@
 # Mini-REX — Laboratório de Segurança
 
-Laboratório didático desenvolvido durante o desafio técnico de segurança da FoundLab.
+Laboratório didático desenvolvido durante o desafio técnico da FoundLab. O projeto demonstra a separação entre proposta, autorização, execução e evidência em um fluxo que simula uma operação Pix. Nenhum dinheiro real é movimentado.
 
-O projeto demonstra como separar a proposta de uma ação, sua autorização e sua execução, utilizando controles determinísticos de segurança.
+## Objetivo e fluxo
 
-O objetivo deste trabalho foi analisar vulnerabilidades, demonstrar possíveis ataques com testes automatizados, implementar correções e documentar decisões de segurança.
+O modelo de linguagem pode propor uma ação, mas não recebe autoridade para autorizá-la.
 
-## 1. Como funciona o Mini-REX
+1. **Proposer:** transforma a saída do modelo em uma proposta não confiável.
+2. **PDP (Policy Decision Point):** avalia a proposta contra `policy.json` e decide `ALLOW`, `DENY` ou `ESCALATE`.
+3. **Aprovação humana:** operações acima da alçada exigem um artefato de aprovação assinado por chave confiável e vinculado ao hash da ação exata.
+4. **Receipt:** emite um recibo assinado, vinculado à ação e com validade limitada.
+5. **PEP (Policy Enforcement Point):** verifica recibo, decisão, expiração, integridade e uso único antes de executar.
+6. **Ledger:** simula o efeito financeiro.
+7. **Webhook:** recebe e concilia o resultado informado pelo provedor.
+8. **Observer:** recebe uma cópia independente de eventos e grava evidências sem consumir a fila principal.
 
-O REX é representado neste laboratório por cinco etapas:
+## Fronteiras de confiança
 
-1. **Proposta:** o componente Proposer apresenta uma ação que deseja executar.
-2. **Decisão (PDP):** o Policy Decision Point avalia a proposta conforme as regras definidas em `policy.json`. Pode retornar `ALLOW`, `DENY` ou `ESCALATE`.
-3. **Recibo:** a decisão autorizada gera um recibo criptograficamente assinado, vinculado à ação permitida e com prazo de validade.
-4. **Execução (PEP):** o Policy Enforcement Point verifica o recibo antes de permitir a execução.
-5. **Conciliação:** o webhook recebe informações sobre o resultado da operação.
+- Entrada do modelo, documentos e proposta são dados não confiáveis.
+- O campo textual `approved_by` não concede autoridade e é ignorado ao interpretar a proposta.
+- A aprovação é verificada por assinatura Ed25519 com chave pública confiável fornecida pelo serviço, nunca pelo conteúdo da proposta.
+- A chave privada do aprovador deve permanecer em um serviço de aprovação seguro. A função de emissão presente no laboratório é uma primitiva de demonstração, não uma interface pública de aprovação.
+- A chave de assinatura do recibo do laboratório ainda é gerada em memória; produção exige KMS/HSM, rotação e gestão de chaves.
 
-O projeto mantém separados três conceitos:
+## Estrutura
 
-- **Autorização:** o que o sistema permitiu.
-- **Execução:** o que realmente aconteceu.
-- **Evidência:** o que permite comprovar o ocorrido.
-
-O `ledger.py` funciona como um simulador. Nenhum dinheiro real é movimentado.
-
-## 2. Estrutura do projeto
-
-    mini-rex/
+    .
+    ├── .github/workflows/
+    │   ├── ci.yml
+    │   └── deploy-aws.yml
     ├── docs/
-    │   └── ADR-001.md
+    │   ├── ADR-001.md
+    │   └── IMPLANTACAO-AWS.md
     ├── infra/
-    │   └── observer-role-policy.json
+    │   ├── observer-role-policy.json
+    │   └── aws-observer.yaml
     ├── minirex/
+    │   ├── approval.py
+    │   ├── aws_event_fanout.py
+    │   ├── aws_observer.py
+    │   ├── dynamodb_idempotency.py
     │   ├── domain.py
-    │   ├── proposer.py
     │   ├── pdp.py
-    │   ├── policy.py
-    │   ├── receipt.py
     │   ├── pep.py
-    │   ├── ledger.py
-    │   ├── event_fanout.py
-    │   └── webhook.py
+    │   └── ...
     ├── tests/
-    │   ├── test_fluxo_feliz.py
     │   ├── test_ataques.py
+    │   ├── test_approval_authority.py
+    │   ├── test_aws_integration.py
+    │   ├── test_dynamodb_idempotency.py
     │   ├── test_observer_isolation.py
-    │   └── test_observer_policy.py
+    │   ├── test_observer_policy.py
+    │   └── test_fluxo_feliz.py
     ├── policy.json
-    ├── requirements.txt
     ├── DESAFIO.md
-    └── README.md
+    ├── README.md
+    └── RELATORIO.md
 
-## 3. Análises e melhorias de segurança
+## Controles de segurança implementados
 
-### Validação de valores monetários
+- Conversão monetária com `Decimal` e rejeição de valores inválidos.
+- PDP fail-closed para políticas incompletas, moeda incorreta, beneficiário não permitido e valores acima do teto.
+- Aprovação humana criptograficamente verificável, separada da proposta do modelo e vinculada ao hash da ação.
+- Recibo Ed25519 validado com chave confiável do emissor local.
+- Hash do recibo vinculado à chave Pix, beneficiário, valor e moeda.
+- PEP valida assinatura, decisão, expiração e integridade da ação.
+- Proteção de replay local com lock por instância; opção de consumo persistente com escrita condicional no DynamoDB.
+- Estado `UNKNOWN` após falha/timeout: não repetir cegamente; consultar o provedor e conciliar.
+- Webhook com token obrigatório, comparação constante e logs sem payload integral.
+- Fan-out SNS para filas SQS separadas, cada uma com DLQ.
+- Worker Observer persiste evidência no S3 antes de remover a mensagem da fila.
+- IAM do Observer restrito à sua fila e ao prefixo de evidências.
 
-Foram implementadas validações para rejeitar valores monetários inválidos, incluindo valores negativos, zero e precisão decimal inadequada. O tratamento utiliza precisão decimal para evitar erros de representação monetária.
+## Executar localmente
 
-### Integridade e autenticidade dos recibos
-
-Foram reforçadas as verificações criptográficas e a vinculação do recibo à ação autorizada. Alterações nos dados da operação devem ser rejeitadas.
-
-### Política de autorização
-
-Foram adicionadas verificações para impedir autorizações indevidas diante de políticas inválidas, incompletas ou incompatíveis com a operação solicitada.
-
-### Concorrência e reutilização de recibos
-
-Foi criado um teste com duas threads que compartilham a mesma instância do PEP, verificando que somente uma consegue executar o recibo. O conjunto de recibos usados (`used`) e o `threading.Lock` são locais a cada instância. Instâncias independentes ou processos distintos não compartilham esse estado; uma garantia distribuída exigiria armazenamento compartilhado e consumo atômico persistente.
-
-### Falha após o efeito
-
-No cenário H-009, o PEP marca o recibo como utilizado antes de chamar o provedor simulado. O teste verifica que a primeira tentativa gera `ProviderTimeout`, a segunda retorna `REJECTED_REPLAY` e apenas um efeito é registrado. Essa proteção é at-most-once dentro da mesma instância do PEP. O estado fica em memória e pode ser perdido em uma reinicialização; uma garantia de produção exigiria idempotência persistente no provedor, armazenamento durável e conciliação.
-
-### Autenticação do webhook
-
-Foram adicionadas verificações do token de autenticação, incluindo cenários de token ausente ou incorreto.
-
-### Proteção de dados nos logs do webhook
-
-O webhook deixou de registrar o payload integral do evento. O log registra apenas uma mensagem fixa, evitando expor dados pessoais ou financeiros presentes no corpo recebido. Um teste automatizado verifica que um documento fictício não aparece nos logs.
-
-### Política IAM do Observer
-
-A política original concedia permissões superiores às necessárias para um componente responsável por observar eventos e gravar evidências.
-
-Foi proposta uma política com privilégios reduzidos, limitada ao recebimento de eventos de uma fila exclusiva do Observer e à gravação no caminho destinado às evidências.
-
-Essa decisão está documentada em `docs/ADR-001.md`.
-
-Também foi implementada uma simulação local em `minirex/event_fanout.py`, que distribui cópias independentes do evento para a fila principal e a fila do Observer. O teste `test_observer_isolation.py` verifica que o Observer pode consumir e modificar sua cópia sem alterar a mensagem principal.
-
-A simulação utiliza filas em memória do Python. Ela não implementa nem valida a integração real com SQS. A política IAM também não foi implantada na AWS; os identificadores de conta e bucket são marcadores ilustrativos.
-
-## 4. Como executar localmente
-
-### Pré-requisitos
-
-- Python 3
-- Git
-- pip
-
-### Criar ambiente virtual
-
-Linux / Kali:
+Requisitos: Python 3.12 ou superior e pip.
 
     python -m venv .venv
     source .venv/bin/activate
-
-Windows:
-
-    python -m venv .venv
-    .venv\Scripts\activate
-
-### Instalar dependências
-
+    # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
-
-### Executar os testes
-
-    python -m pytest -v
-
-Para executar em formato resumido:
-
     python -m pytest -q
 
-## 5. Testes automatizados
+## CI
 
-Os testes estão organizados em quatro arquivos:
+O workflow `.github/workflows/ci.yml` executa em push, pull request para `main` e acionamento manual. Ele configura Python 3.12, instala dependências, valida a sintaxe e executa `python -m pytest -q`.
 
-- `test_fluxo_feliz.py`: verifica os cenários esperados de funcionamento.
-- `test_ataques.py`: demonstra tentativas de exploração e verifica se os controles bloqueiam os ataques.
-- `test_observer_isolation.py`: verifica o isolamento entre as cópias do evento nas filas locais.
-- `test_observer_policy.py`: verifica as permissões declaradas na política IAM do Observer.
+O status mais recente do workflow deve ser consultado na aba **Actions** do GitHub. Não considerar uma execução local anterior como evidência de CI remoto.
 
-Último resultado registrado em 22/12/2026:
+## Integração AWS
 
-    ............................... [100%]
-    31 passed in 0.51s
+A integração está preparada com:
 
-Ambiente utilizado: Python 3.14.10 e pytest 9.1.1.
+- SNS para publicar eventos e distribuir cópias para duas filas SQS;
+- SQS principal e SQS exclusiva do Observer, ambas com DLQ;
+- S3 privado, criptografado, versionado e com bloqueio de acesso público;
+- IAM separado para publicar eventos, consumir a fila do Observer e acessar a tabela de idempotência;
+- DynamoDB com chave de recibo e escrita condicional para impedir reivindicações concorrentes.
 
-## 6. Documentação técnica
+O template CloudFormation está em `infra/aws-observer.yaml`. Os adapters ficam em `minirex/aws_event_fanout.py`, `minirex/aws_observer.py` e `minirex/dynamodb_idempotency.py`.
 
-- `DESAFIO.md`: enunciado original do desafio.
-- `docs/ADR-001.md`: registro da decisão arquitetural sobre isolamento e privilégio mínimo do Observer.
-- `RELATORIO.md`: relatório técnico com o modelo de ameaças, vulnerabilidades identificadas, correções e evidências dos testes.
+**Atenção:** o template ainda precisa ser implantado em uma conta AWS autorizada. A implementação do repositório não prova que recursos já existam em uma conta. Consulte [docs/IMPLANTACAO-AWS.md](docs/IMPLANTACAO-AWS.md) para pré-requisitos, implantação manual e OIDC pelo GitHub Actions.
 
-## 7. Limitações
+## Timeout e idempotência: o que é e o que não é garantido
 
-Este projeto possui finalidade exclusivamente didática.
+A reivindicação condicional no DynamoDB permite que apenas uma instância reivindique um `receipt_id`. Em caso de exceção/timeout, o estado é marcado como `UNKNOWN` e uma nova tentativa é bloqueada até a conciliação.
 
-- O processamento financeiro é simulado localmente.
-- Não são utilizadas contas bancárias ou dados financeiros reais.
-- A política IAM do Observer não foi implantada em uma conta AWS.
-- A distribuição independente foi demonstrada em simulação local com filas em memória. A integração real de fan-out com SQS e sua validação na AWS continuam pendentes.
-- Os testes locais verificam o comportamento implementado e a estrutura declarada da política, mas não substituem uma validação de permissões em ambiente AWS.
+Isso é uma proteção contra repetição cega, não uma garantia universal de exactly-once. Para resolver a ambiguidade entre o efeito externo e a resposta perdida, o provedor financeiro precisa aceitar o mesmo `receipt_id` como chave de idempotência e permitir consulta do resultado. O sandbox simula essa chave; a integração real depende do contrato do provedor.
 
-## 8. Objetivo do aprendizado
+## Testes
 
-O desenvolvimento deste laboratório permitiu praticar análise de vulnerabilidades, modelagem de ameaças, testes de segurança, validação de entradas, controles criptográficos, autorização determinística, tratamento de falhas e aplicação do princípio do menor privilégio.
+A suíte cobre fluxo feliz, ataques, aprovação humana, integração SNS/SQS/S3 por clientes simulados, idempotência persistente simulada e política IAM. O CI remoto é a evidência de execução automatizada no GitHub.
 
-O foco foi compreender não apenas como corrigir vulnerabilidades, mas também como demonstrar o problema, validar a correção e documentar as decisões técnicas.
+## Limitações conhecidas
+
+- A implantação AWS não foi executada nesta sessão por ausência de conexão autenticada à conta AWS.
+- SNS/SQS têm semântica de entrega pelo menos uma vez; consumidores precisam tolerar duplicatas.
+- S3 Versioning não é Object Lock/WORM. Retenção imutável exige configuração e governança adicionais.
+- A role de runtime do Observer foi desenhada para EC2. Para Lambda/ECS/EKS, a trust policy deve ser adaptada.
+- A chave de assinatura de recibos do laboratório ainda é efêmera em memória.
+- A aprovação humana exige que a chave pública confiável seja carregada de configuração segura e que a chave privada permaneça sob controle do aprovador.
+- A simulação local não substitui testes de integração na AWS nem validação de permissões efetivas.
+
+## Documentação
+
+- [DESAFIO.md](DESAFIO.md): enunciado original preservado.
+- [RELATORIO.md](RELATORIO.md): modelo de ameaças, achados, correções, evidências e limitações.
+- [ADR-001](docs/ADR-001.md): fronteira de autoridade e isolamento do Observer.
+- [Implantação AWS](docs/IMPLANTACAO-AWS.md): arquitetura, recursos, IAM e procedimento de deploy.
+- [Testes de segurança](docs/TESTES-SEGURANCA.md): matriz de cobertura e evidências do CI.

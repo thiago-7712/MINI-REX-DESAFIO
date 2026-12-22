@@ -276,3 +276,94 @@ O laboratório permitiu identificar e corrigir problemas relacionados à convers
 Também foram analisados cenários de concorrência, timeout após efeito e excesso de privilégios IAM.
 
 A suíte completa registrou 31 testes aprovados em 22/12/2026, incluindo a simulação local de isolamento do Observer. As limitações relacionadas à infraestrutura distribuída, à implantação na AWS e aos controles operacionais de acesso e retenção dos logs permanecem pendentes, sem afirmar que foram validadas em produção.
+
+
+---
+
+## 9. Revisão de segurança complementar — 22/12/2026
+
+Esta seção atualiza e substitui as limitações anteriores de F-10 e F-11 quando houver divergência.
+
+### F-12 — A proposta podia declarar a própria aprovação
+
+- **Severidade:** Crítica.
+- **Causa:** `parse_proposal()` copiava `approved_by` da entrada e o PDP tratava qualquer texto não vazio como aprovação.
+- **Cenário:** uma saída do modelo poderia incluir `"approved_by": "diretor"` em uma proposta acima da alçada. O PDP poderia retornar `ALLOW` sem evidência de aprovação humana.
+- **Correção:** `parse_proposal()` agora ignora o campo `approved_by`. O PDP exige um artefato de aprovação separado, assinado com Ed25519, verificado por uma chave pública confiável fornecida pelo serviço e vinculado ao identificador e ao hash da ação exata.
+- **Testes:** `tests/test_approval_authority.py` cobre campo falsificado pelo modelo, aprovação válida, ação alterada, chave não confiável e aprovação expirada. O caso de limite em `tests/test_ataques.py` também foi ajustado para não tratar o texto `approved_by` como autorização.
+
+**Status: corrigido no limite de autoridade do laboratório.**
+
+Limitação: o projeto não integra um provedor real de identidade ou uma interface de aprovação humana. A função de emissão é uma primitiva de laboratório; em produção, deve ser chamada somente por serviço autenticado, com trilha de auditoria e chave privada protegida por KMS/HSM. O teste simula a saída maliciosa do modelo, mas não executa um LLM real nem mede prompt injection em documentos.
+
+### F-13 — Replay entre instâncias e resultado incerto após timeout
+
+- **Severidade:** Alta.
+- **Causa anterior:** o conjunto `used` e o lock eram locais à instância do PEP.
+- **Correção:** foi criado `DynamoDBIdempotencyStore`, que reivindica o `receipt_id` por escrita condicional. O PEP aceita esse armazenamento opcional e envia o próprio `receipt_id` como chave de idempotência ao adaptador do provedor.
+- **Estado após falha:** se a chamada ao provedor lança exceção ou timeout, o registro passa a `UNKNOWN`. Uma instância posterior não reivindica novamente o mesmo recibo.
+- **Testes:** `tests/test_dynamodb_idempotency.py` verifica a reivindicação condicional e que uma segunda instância não repete o recibo depois de timeout.
+
+**Status: mitigado com estado persistente e bloqueio de repetição cega no caminho configurado com DynamoDB.**
+
+**Não há garantia exactly-once.** O DynamoDB coordena a reivindicação, mas não participa atomicamente da transação do provedor financeiro. Se o efeito externo acontecer e a resposta se perder, o estado será incerto. O provedor real precisa aceitar a chave de idempotência estável e oferecer consulta/conciliação. Sem esse contrato, o comportamento seguro é bloquear retry automático e reconciliar o estado. O laboratório não implementa um conciliador real com o provedor.
+
+### F-14 — Fan-out e evidência em AWS
+
+Foram adicionados:
+
+- `infra/aws-observer.yaml`: CloudFormation para SNS, filas SQS independentes, DLQs, bucket S3, papéis IAM separados e tabela DynamoDB.
+- `minirex/aws_event_fanout.py`: publicação de eventos no tópico SNS.
+- `minirex/aws_observer.py`: consumidor de mensagens SQS que grava evidência no S3 antes de excluir a mensagem.
+- `minirex/dynamodb_idempotency.py`: adaptador de armazenamento condicional.
+- `tests/test_aws_integration.py`: testes com clientes simulados para publicação e ordem de persistência/confirmação.
+- `docs/IMPLANTACAO-AWS.md`: arquitetura, recursos, permissões, pré-requisitos e instruções de deploy.
+
+A role do Observer recebe apenas ações de consumo na fila dedicada e `s3:PutObject` no prefixo de evidências. O papel do publicador só publica no tópico SNS; o papel do executor acessa a tabela DynamoDB específica.
+
+**Status: integração e infraestrutura como código implementadas no repositório; implantação real pendente.**
+
+Não foi criada uma stack em conta AWS nesta sessão, pois não há conexão autenticada à conta. Os testes usam clientes simulados e não comprovam políticas efetivas, entrega real, custos ou funcionamento em nuvem. O workflow manual de deploy usa OIDC, mas depende da configuração prévia da role de implantação, do provedor OIDC e das variáveis/secrets do repositório.
+
+### Fase Hardcore — seleção
+
+A decisão foi aprofundar o item **B — Modelo de linguagem**, porque a falha de autoridade era o risco mais importante: a proposta não pode autorizar a si própria. O limite foi corrigido no parser e no PDP, com aprovação humana assinada e vinculada à ação. Também foram ampliados os itens A, C e D:
+
+- **A — Concorrência:** lock local e opção de reivindicação condicional distribuída com DynamoDB.
+- **B — Modelo:** campo de aprovação controlado pelo modelo ignorado; autorização exige evidência humana separada. Não foi executado LLM real.
+- **C — Timeout:** estado UNKNOWN, bloqueio de retry cego e chave de idempotência encaminhada ao provedor; exactly-once depende do contrato externo.
+- **D — Observer:** CloudFormation e adapters SNS/SQS/S3 adicionados; implantação AWS ainda pendente.
+
+### CI e evidência automatizada
+
+Foi criado `.github/workflows/ci.yml` para executar em push, pull request para `main` e acionamento manual. O pipeline instala Python 3.12, dependências, compila o código e executa a suíte. Também foi adicionado lint do template CloudFormation com `cfn-lint`.
+
+Execução GitHub Actions observada para o commit `83ca33576d42d622561f02cd7a7a95413771066c`:
+
+```text
+.........................................                                [100%]
+41 passed in 0.19s
+```
+
+A execução `51174771777` concluiu com sucesso incluindo a etapa `cfn-lint` e os 41 testes. O template passou pela validação estática; isso não equivale a uma implantação AWS.
+
+## 10. Arquivos adicionados nesta revisão
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/deploy-aws.yml`
+- `minirex/approval.py`
+- `minirex/aws_event_fanout.py`
+- `minirex/aws_observer.py`
+- `minirex/dynamodb_idempotency.py`
+- `infra/aws-observer.yaml`
+- `tests/test_approval_authority.py`
+- `tests/test_aws_integration.py`
+- `tests/test_dynamodb_idempotency.py`
+- `docs/IMPLANTACAO-AWS.md`
+- `docs/TESTES-SEGURANCA.md`
+
+## 11. Conclusão revisada
+
+O achado de aprovação falsificável foi corrigido na fronteira de confiança: texto originado do modelo não autoriza operações. O PDP exige evidência criptográfica separada. Também foi adicionada uma opção de idempotência distribuída com DynamoDB, além de adapters e infraestrutura como código para fan-out e observação em AWS.
+
+A suíte com 41 testes foi aprovada no GitHub Actions no commit citado. A validação de lint do CloudFormation ainda depende da execução mais recente do workflow. A stack AWS não foi implantada nesta sessão; therefore, IAM efetivo, recursos reais e integração com provedor financeiro permanecem não validados em conta cloud.

@@ -124,7 +124,7 @@ def test_limites_financeiros_da_politica():
         (300001, None, "ESCALATE"),
         (500000, None, "ESCALATE"),
         (500001, None, "DENY"),
-        (300001, "gestor", "ALLOW"),
+        (300001, "gestor", "ESCALATE"),
     ]
 
     for amount_minor, approved_by, esperado in casos:
