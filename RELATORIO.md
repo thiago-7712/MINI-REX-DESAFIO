@@ -366,4 +366,4 @@ A execução `51175412218` concluiu com sucesso incluindo a etapa `cfn-lint` e o
 
 O achado de aprovação falsificável foi corrigido na fronteira de confiança: texto originado do modelo não autoriza operações. O PDP exige evidência criptográfica separada. Também foi adicionada uma opção de idempotência distribuída com DynamoDB, além de adapters e infraestrutura como código para fan-out e observação em AWS.
 
-A suíte com 41 testes foi aprovada no GitHub Actions no commit citado. A validação de lint do CloudFormation ainda depende da execução mais recente do workflow. A stack AWS não foi implantada nesta sessão; therefore, IAM efetivo, recursos reais e integração com provedor financeiro permanecem não validados em conta cloud.
+A suíte com 42 testes foi aprovada no GitHub Actions no commit citado, e o template CloudFormation passou pelo `cfn-lint`. A stack AWS não foi implantada nesta sessão; portanto, IAM efetivo, recursos reais e integração com provedor financeiro permanecem não validados em uma conta cloud.
