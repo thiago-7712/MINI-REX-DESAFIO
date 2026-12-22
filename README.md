@@ -8,7 +8,7 @@ O modelo de linguagem pode propor uma ação, mas não recebe autoridade para au
 
 1. **Proposer:** transforma a saída do modelo em uma proposta não confiável.
 2. **PDP (Policy Decision Point):** avalia a proposta contra `policy.json` e decide `ALLOW`, `DENY` ou `ESCALATE`.
-3. **Aprovação humana:** operações acima da alçada exigem um artefato de aprovação assinado por chave confiável e vinculado ao hash da ação exata.
+3. **Aprovação humana:** operações acima da alçada exigem um artefato de aprovação assinado por chave confiável e vinculado ao hash da ação exata e à versão da política.
 4. **Receipt:** emite um recibo assinado, vinculado à ação e com validade limitada.
 5. **PEP (Policy Enforcement Point):** verifica recibo, decisão, expiração, integridade e uso único antes de executar.
 6. **Ledger:** simula o efeito financeiro.
