@@ -22,11 +22,11 @@ O GitHub Actions executa a mesma suíte em push e pull request. O pipeline tamb�
 
 ## Resultado observado no GitHub Actions
 
-Commit: `83ca33576d42d622561f02cd7a7a95413771066c`
+Commit: `9fd07d927fe79099cd87b90a5d9f4b00a8c7f608`
 
 ```text
 .........................................                                [100%]
-41 passed in 0.19s
+42 passed in 0.24s
 ```
 
 Link da execução: https://github.com/thiago-7712/MINI-REX-DESAFIO/actions/runs/51174685248
