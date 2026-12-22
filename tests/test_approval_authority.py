@@ -56,7 +56,7 @@ def test_aprovacao_deve_ser_rejeitada_para_outra_acao():
     original = proposal()
     changed = proposal(amount="3501.00")
     approver_key = Ed25519PrivateKey.generate()
-    approval = issue_human_approval(original, "gestor-01", approver_key, now=1000)
+    approval = issue_human_approval(original, "gestor-01", approver_key, policy_version=POLICY["version"], now=1000)
 
     assert evaluate(
         changed,
@@ -71,7 +71,7 @@ def test_aprovacao_assinada_por_chave_nao_confiavel_e_rejeitada():
     p = proposal()
     attacker_key = Ed25519PrivateKey.generate()
     trusted_key = Ed25519PrivateKey.generate()
-    approval = issue_human_approval(p, "gestor-falso", attacker_key, now=1000)
+    approval = issue_human_approval(p, "gestor-falso", attacker_key, policy_version=POLICY["version"], now=1000)
 
     assert evaluate(
         p,
@@ -85,7 +85,7 @@ def test_aprovacao_assinada_por_chave_nao_confiavel_e_rejeitada():
 def test_aprovacao_expirada_e_rejeitada():
     p = proposal()
     approver_key = Ed25519PrivateKey.generate()
-    approval = issue_human_approval(p, "gestor-01", approver_key, ttl_seconds=30, now=1000)
+    approval = issue_human_approval(p, "gestor-01", approver_key, policy_version=POLICY["version"], ttl_seconds=30, now=1000)
 
     assert evaluate(
         p,
@@ -93,4 +93,26 @@ def test_aprovacao_expirada_e_rejeitada():
         approval=approval,
         approval_public_key=approver_key.public_key(),
         now=1030,
+    ) == "ESCALATE"
+
+
+def test_aprovacao_fica_vinculada_a_versao_da_politica():
+    p = proposal()
+    approver_key = Ed25519PrivateKey.generate()
+    approval = issue_human_approval(
+        p,
+        "gestor-01",
+        approver_key,
+        policy_version=POLICY["version"],
+        now=1000,
+    )
+    changed_policy = dict(POLICY)
+    changed_policy["version"] = "lab-v2"
+
+    assert evaluate(
+        p,
+        changed_policy,
+        approval=approval,
+        approval_public_key=approver_key.public_key(),
+        now=1001,
     ) == "ESCALATE"
