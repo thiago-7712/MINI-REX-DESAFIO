@@ -147,6 +147,67 @@ Resources:
               Bool:
                 aws:SecureTransport: false
 
+
+  ReceiptIdempotencyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${ProjectPrefix}-receipt-idempotency"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: receipt_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: receipt_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  EventPublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectPrefix}-event-publisher"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: publish-payment-events
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref PaymentEventsTopic
+
+  ExecutorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectPrefix}-executor"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: receipt-idempotency
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:GetItem
+                Resource: !GetAtt ReceiptIdempotencyTable.Arn
+
   ObserverRole:
     Type: AWS::IAM::Role
     Properties:
@@ -191,3 +252,9 @@ Outputs:
     Value: !Ref EvidenceBucket
   ObserverRoleArn:
     Value: !GetAtt ObserverRole.Arn
+  PublisherRoleArn:
+    Value: !GetAtt EventPublisherRole.Arn
+  ExecutorRoleArn:
+    Value: !GetAtt ExecutorRole.Arn
+  IdempotencyTableName:
+    Value: !Ref ReceiptIdempotencyTable
