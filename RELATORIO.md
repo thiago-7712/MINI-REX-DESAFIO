@@ -338,14 +338,14 @@ A decisão foi aprofundar o item **B — Modelo de linguagem**, porque a falha d
 
 Foi criado `.github/workflows/ci.yml` para executar em push, pull request para `main` e acionamento manual. O pipeline instala Python 3.12, dependências, compila o código e executa a suíte. Também foi adicionado lint do template CloudFormation com `cfn-lint`.
 
-Execução GitHub Actions observada para o commit `d1a267500ae27eab9f6a60a6e9c5dfa5e6a11cf1`:
+Execução GitHub Actions observada para o commit `83ca33576d42d622561f02cd7a7a95413771066c`:
 
 ```text
 .........................................                                [100%]
-41 passed in 0.23s
+41 passed in 0.19s
 ```
 
-A execução acima ocorreu antes da inclusão da etapa `cfn-lint`; a validação do template no pipeline deve ser confirmada na execução mais recente.
+A execução `51174771777` concluiu com sucesso incluindo a etapa `cfn-lint` e os 41 testes. O template passou pela validação estática; isso não equivale a uma implantação AWS.
 
 ## 10. Arquivos adicionados nesta revisão
 
