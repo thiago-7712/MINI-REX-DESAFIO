@@ -289,12 +289,12 @@ Esta seção atualiza e substitui as limitações anteriores de F-10 e F-11 quan
 - **Severidade:** Crítica.
 - **Causa:** `parse_proposal()` copiava `approved_by` da entrada e o PDP tratava qualquer texto não vazio como aprovação.
 - **Cenário:** uma saída do modelo poderia incluir `"approved_by": "diretor"` em uma proposta acima da alçada. O PDP poderia retornar `ALLOW` sem evidência de aprovação humana.
-- **Correção:** `parse_proposal()` agora ignora o campo `approved_by`. O PDP exige um artefato de aprovação separado, assinado com Ed25519, verificado por uma chave pública confiável fornecida pelo serviço e vinculado ao identificador e ao hash da ação exata.
+- **Correção:** `parse_proposal()` agora ignora o campo `approved_by`. O PDP exige um artefato de aprovação separado, assinado com Ed25519, verificado por uma chave pública confiável fornecida pelo serviço e vinculado ao identificador, ao hash da ação exata e à versão da política.
 - **Testes:** `tests/test_approval_authority.py` cobre campo falsificado pelo modelo, aprovação válida, ação alterada, chave não confiável e aprovação expirada. O caso de limite em `tests/test_ataques.py` também foi ajustado para não tratar o texto `approved_by` como autorização.
 
 **Status: corrigido no limite de autoridade do laboratório.**
 
-Limitação: o projeto não integra um provedor real de identidade ou uma interface de aprovação humana. A função de emissão é uma primitiva de laboratório; em produção, deve ser chamada somente por serviço autenticado, com trilha de auditoria e chave privada protegida por KMS/HSM. O teste simula a saída maliciosa do modelo, mas não executa um LLM real nem mede prompt injection em documentos.
+Limitação: o projeto não integra um provedor real de identidade ou uma interface de aprovação humana. A função de emissão é uma primitiva de laboratório; em produção, deve ser chamada somente por serviço autenticado, com trilha de auditoria e chave privada protegida por KMS/HSM. O consumo de cada aprovação também deve ser registrado atomicamente para impedir que o mesmo artefato assinado emita vários recibos. O teste simula a saída maliciosa do modelo, mas não executa um LLM real nem mede prompt injection em documentos.
 
 ### F-13 — Replay entre instâncias e resultado incerto após timeout
 
@@ -338,14 +338,14 @@ A decisão foi aprofundar o item **B — Modelo de linguagem**, porque a falha d
 
 Foi criado `.github/workflows/ci.yml` para executar em push, pull request para `main` e acionamento manual. O pipeline instala Python 3.12, dependências, compila o código e executa a suíte. Também foi adicionado lint do template CloudFormation com `cfn-lint`.
 
-Execução GitHub Actions observada para o commit `83ca33576d42d622561f02cd7a7a95413771066c`:
+Execução GitHub Actions observada para o commit `9fd07d927fe79099cd87b90a5d9f4b00a8c7f608`:
 
 ```text
 .........................................                                [100%]
-41 passed in 0.19s
+42 passed in 0.24s
 ```
 
-A execução `51174771777` concluiu com sucesso incluindo a etapa `cfn-lint` e os 41 testes. O template passou pela validação estática; isso não equivale a uma implantação AWS.
+A execução `51175412218` concluiu com sucesso incluindo a etapa `cfn-lint` e os 42 testes. Link: https://github.com/thiago-7712/MINI-REX-DESAFIO/actions/runs/51175412218. O template passou pela validação estática; isso não equivale a uma implantação AWS.
 
 ## 10. Arquivos adicionados nesta revisão
 
