@@ -36,7 +36,7 @@ Essa execução aprovou os 42 testes e concluiu a etapa `cfn-lint` do template C
 ## Limites dos testes
 
 - SNS, SQS, S3 e DynamoDB são simulados por objetos fake; não há chamadas reais à AWS.
-- O teste de aprovação simula uma saída de modelo com campo de autoridade forjado; não executa um LLM nem testa prompt injection end-to-end.
+- O teste de aprovação verifica que campos de autoridade não confiáveis não substituem uma aprovação assinada; não executa um serviço externo de geração de propostas.
 - O estado UNKNOWN bloqueia repetição cega, mas não prova se o provedor aplicou o efeito.
 - Exactly-once depende de idempotência e consulta de resultado oferecidas pelo provedor.
 - A política IAM testada é a política declarativa do repositório; não substitui validação de permissões efetivas na conta AWS.
